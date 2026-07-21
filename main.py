@@ -40,8 +40,17 @@ async def add_footnote(
         pdf_document = fitz.open(stream=pdf_bytes, filetype="pdf")
         page_count = len(pdf_document)
 
-        # Create footnote text for display
-        truncated_note = note[:80] + ("..." if len(note) > 80 else "")
+        align_map = {
+            "left": fitz.TEXT_ALIGN_LEFT,
+            "right": fitz.TEXT_ALIGN_RIGHT,
+            "center": fitz.TEXT_ALIGN_CENTER,
+            "justify": fitz.TEXT_ALIGN_JUSTIFY,
+        }
+        text_align = align_map.get(align, fitz.TEXT_ALIGN_LEFT)
+
+        margin = 20
+        fontsize = 8
+        line_height = fontsize * 1.2
 
         debug_pages = []
 
@@ -61,23 +70,25 @@ async def add_footnote(
             page_width = rect.width
             page_height = rect.height
 
-            if position == "bottom_left":
-                x, y = 20, page_height - 30
-            elif position == "bottom_right":
-                x, y = page_width - 150, page_height - 30
-            elif position == "top_left":
-                x, y = 20, 50
-            elif position == "top_right":
-                x, y = page_width - 150, 50
-            else:
-                x, y = 20, page_height - 30
+            # Size the footnote box to fit the whole note, wrapping instead of truncating
+            available_width = page_width - 2 * margin
+            char_width = fitz.get_text_length("M", fontname="Courier", fontsize=fontsize)
+            chars_per_line = max(1, int(available_width / char_width))
+            num_lines = max(1, -(-len(note) // chars_per_line))  # ceil division
+            box_height = line_height * num_lines + 4
 
-            page.insert_text(
-                fitz.Point(x, y),
-                truncated_note,
-                fontsize=8,
+            if position in ("top_left", "top_right"):
+                note_rect = fitz.Rect(margin, 40, page_width - margin, 40 + box_height)
+            else:  # bottom_left, bottom_right, and any other value
+                note_rect = fitz.Rect(margin, page_height - box_height - 10, page_width - margin, page_height - 10)
+
+            page.insert_textbox(
+                note_rect,
+                note,
+                fontsize=fontsize,
                 color=(0.054, 0.212, 0.357),
                 fontname="Courier",
+                align=text_align,
                 overlay=False
             )
 
