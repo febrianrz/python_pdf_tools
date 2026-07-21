@@ -89,7 +89,7 @@ async def add_footnote(
                 color=(0.054, 0.212, 0.357),
                 fontname="Courier",
                 align=text_align,
-                overlay=False
+                overlay=True
             )
 
         # Save to bytes - garbage=4 ensures all page changes are included
