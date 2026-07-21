@@ -106,6 +106,14 @@ async def add_footnote(
             page_width = rect.width
             page_height = rect.height
 
+            # Skip pages that already contain this exact note (e.g. the
+            # service already ran on this file) to avoid stacking duplicates.
+            normalized_note = " ".join(note.split())
+            existing_text = " ".join(page.get_text().split())
+            if normalized_note in existing_text:
+                debug_pages[-1]["footnote"] = "skipped_existing"
+                continue
+
             # Size the footnote box to fit the whole note, wrapping instead of truncating
             available_width = page_width - 2 * margin
             char_width = fitz.get_text_length("M", fontname="Courier", fontsize=fontsize)
@@ -117,6 +125,8 @@ async def add_footnote(
                 note_rect = fitz.Rect(margin, 40, page_width - margin, 40 + box_height)
             else:  # bottom_left, bottom_right, and any other value
                 note_rect = fitz.Rect(margin, page_height - box_height - 10, page_width - margin, page_height - 10)
+
+            debug_pages[-1]["footnote"] = "added"
 
             page_rotation = page.rotation
             if page_rotation == 0:
