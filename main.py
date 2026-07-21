@@ -12,6 +12,34 @@ app = FastAPI(
     version="1.0.0"
 )
 
+
+def _display_rect_to_content_rect(rect, rotation, mediabox):
+    """
+    Convert a rect given in page.rect (rotated/display) coordinates into raw
+    content-stream (mediabox) coordinates.
+
+    PyMuPDF's insert_textbox silently drops text placed beyond the mediabox's
+    own height on pages rotated 90/270 (a MuPDF quirk where display Y is not
+    correctly re-mapped for insertion). The reliable workaround is to insert
+    with the page's rotation temporarily reset to 0 - which requires giving
+    coordinates in the page's raw, unrotated space instead.
+    """
+    W, H = mediabox.width, mediabox.height
+    rotation = rotation % 360
+
+    def inv(x, y):
+        if rotation == 90:
+            return y, H - x
+        elif rotation == 180:
+            return W - x, H - y
+        elif rotation == 270:
+            return W - y, x
+        return x, y
+
+    x0, y0 = inv(rect.x0, rect.y0)
+    x1, y1 = inv(rect.x1, rect.y1)
+    return fitz.Rect(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+
 @app.post("/add-footnote")
 async def add_footnote(
     file: UploadFile = File(...),
@@ -57,6 +85,14 @@ async def add_footnote(
         # Process each page - add watermark/overlay at bottom
         for page_num in range(page_count):
             page = pdf_document[page_num]
+
+            # Some PDFs (e.g. already processed by earlier versions of this
+            # service, or produced by certain tools) leave an unbalanced
+            # graphics state - a leftover clip path from the original content
+            # stream can silently clip newly overlaid text to nothing even
+            # though it's still present in the file. Normalize before inserting.
+            page.clean_contents()
+
             rect = page.rect
             mb = page.mediabox
 
@@ -82,15 +118,33 @@ async def add_footnote(
             else:  # bottom_left, bottom_right, and any other value
                 note_rect = fitz.Rect(margin, page_height - box_height - 10, page_width - margin, page_height - 10)
 
-            page.insert_textbox(
-                note_rect,
-                note,
-                fontsize=fontsize,
-                color=(0.054, 0.212, 0.357),
-                fontname="Courier",
-                align=text_align,
-                overlay=True
-            )
+            page_rotation = page.rotation
+            if page_rotation == 0:
+                page.insert_textbox(
+                    note_rect,
+                    note,
+                    fontsize=fontsize,
+                    color=(0.054, 0.212, 0.357),
+                    fontname="Courier",
+                    align=text_align,
+                    overlay=True
+                )
+            else:
+                # Work around PyMuPDF dropping text on rotated pages: insert in
+                # raw content coordinates with rotation reset, then restore it.
+                content_rect = _display_rect_to_content_rect(note_rect, page_rotation, mb)
+                page.set_rotation(0)
+                page.insert_textbox(
+                    content_rect,
+                    note,
+                    fontsize=fontsize,
+                    color=(0.054, 0.212, 0.357),
+                    fontname="Courier",
+                    align=text_align,
+                    rotate=page_rotation,
+                    overlay=True
+                )
+                page.set_rotation(page_rotation)
 
         # Save to bytes - garbage=4 ensures all page changes are included
         output_bytes = io.BytesIO(pdf_document.tobytes(garbage=4, deflate=True))
