@@ -1,0 +1,24 @@
+# Python bytecode / cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environment
+venv/
+.venv/
+
+# Environment variables (may contain secrets/local overrides)
+.env
+
+# Runtime scratch space — uploaded documents/uploads are transient, never commit them
+temp/*
+!temp/.gitkeep
+uploads/*
+!uploads/.gitkeep
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+
+.claude/settings.json
