@@ -1,5 +1,18 @@
-fastapi==0.104.1
-uvicorn==0.24.0
-python-multipart==0.0.6
-pymupdf==1.23.8
-python-dotenv==1.0.0
+fastapi==0.136.3
+uvicorn==0.48.0
+python-multipart==0.0.30
+pymupdf==1.27.2.3
+pydantic-settings==2.14.2
+
+# OCR document verification (ocr service)
+paddlepaddle==3.3.1
+paddleocr==3.6.0
+opencv-python==4.13.0.92
+
+# Faktur pajak QR verification + AI chat proxy (scan-faktur-pajak service)
+pytesseract
+pyzbar
+pdf2image
+Pillow
+requests
+xmltodict
