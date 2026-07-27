@@ -1,10 +1,13 @@
 import logging
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.controllers import (
@@ -43,6 +46,9 @@ def create_app() -> FastAPI:
         ),
         version="1.0.0",
         lifespan=lifespan,
+        # Swagger UI's default /docs is replaced by the Scalar UI served
+        # from health_controller at that same path.
+        docs_url=None,
     )
 
     # Matches scan-faktur-pajak's original blanket CORS(app) — some of these
@@ -53,6 +59,11 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Scalar's JS bundle is served from here instead of a CDN, so /docs
+    # renders even when the browser or network blocks third-party scripts.
+    static_dir = Path(__file__).resolve().parent / "static"
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
     app.include_router(health_controller.router)
     app.include_router(document_verification_controller.router)

@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 router = APIRouter()
 
@@ -11,7 +11,12 @@ def health() -> dict:
 
 
 @router.get("/", include_in_schema=False)
-def root() -> HTMLResponse:
+def root() -> RedirectResponse:
+    return RedirectResponse(url="/docs")
+
+
+@router.get("/docs", include_in_schema=False)
+def docs() -> HTMLResponse:
     """Scalar API docs"""
     html = """
     <!DOCTYPE html>
@@ -20,7 +25,6 @@ def root() -> HTMLResponse:
         <title>PI23 Python Media Service - API Documentation</title>
         <meta charset="utf-8"/>
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <link href="https://fonts.googleapis.com/css?family=Montserrat:300,400,700|Roboto:300,400,700" rel="stylesheet">
         <style>
           body {
             margin: 0;
@@ -29,13 +33,12 @@ def root() -> HTMLResponse:
         </style>
       </head>
       <body>
-        <scalar-api-reference
-          title="PI23 Python Media Service"
-          url="./openapi.json"
-          layout="modern"
-          theme="dark"
-        />
-        <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+        <script
+          id="api-reference"
+          data-url="/openapi.json"
+          data-configuration='{"theme": "dark", "layout": "modern"}'
+        ></script>
+        <script src="/static/scalar.js"></script>
       </body>
     </html>
     """
